@@ -107,7 +107,7 @@ button{cursor:pointer;border:0;touch-action:manipulation}
       <form id="any"><label for="anyId">Load your own: number, wallet or ENS</label><input id="anyId" placeholder="#171 or name.eth" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button type="submit" id="anyGo">Load</button></form>
       <p id="anyMsg" role="status" hidden></p>
       <p id="own" hidden>Load your own Chonks at <a href="https://chonkit.xyz/snowball/">chonkit.xyz/snowball</a></p>
-      <p class="how">Three hits turn a Chonk into a snowman. Freeze the rival team, and stand by a frozen teammate to thaw them.</p>
+      <p class="how">Three hits turn a Chonk into a snowman. Freeze the rival team, thaw your friends, and watch for gusts and icicles.</p>
     </div>
     <div class="go">
       <button class="big" id="play" type="button">Play</button>
@@ -580,7 +580,7 @@ const setSky = (i, snap) => { const n = SKIES[Math.min(i, 3)]; if (snap) { skyFr
 setSky(0, true);
 
 /* ============================ particles, footprints ============================ */
-const PN = 620, bits = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 1 }), PN), bit = [];
+const PN = 900, bits = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 1 }), PN), bit = [];
 bits.frustumCulled = false; bits.castShadow = true; scene.add(bits); let bi = 0;
 { const m = new THREE.Matrix4().makeScale(0, 0, 0), c = new THREE.Color(0xffffff); for (let i = 0; i < PN; i++) { bits.setMatrixAt(i, m); bits.setColorAt(i, c); bit.push({ life: 0 }); } }
 function puff(x, y, z, n, { v = 3, up = 2.5, size = .1, color = 0xffffff, life = .9, grav = 13, dir = null } = {}) {
@@ -601,7 +601,7 @@ function footprint(x, z, a, k) { prints.setMatrixAt(fi, mat4.compose(V(x, .012, 
 const snd = {
   ctx: null, on: store.get("mute", "0") !== "1",
   wake() { if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); const c = this.ctx, b = this.buf = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.out = c.createGain(); this.out.gain.value = .55; this.out.connect(c.destination); } catch { return; } } if (this.ctx.state === "suspended") this.ctx.resume(); },
-  noise(f0, f1, dur, gain, type = "bandpass", at = 0) { if (!this.ctx || !this.on) return; const c = this.ctx, t = c.currentTime + at, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.buf; f.type = type; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(f).connect(g).connect(this.out); s.start(t, rnd(.5), dur); },
+  noise(f0, f1, dur, gain, type = "bandpass", at = 0) { if (!this.ctx || !this.on) return; const c = this.ctx, t = c.currentTime + at, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.buf; s.loop = true; f.type = type; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(f).connect(g).connect(this.out); s.start(t, rnd(.5), dur); },
   tone(f0, f1, dur, gain, type = "sine", at = 0) { if (!this.ctx || !this.on) return; const c = this.ctx, t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g).connect(this.out); o.start(t); o.stop(t + dur); },
   throw(big) { this.noise(big ? 500 : 900, big ? 200 : 400, big ? .28 : .16, .35); },
   splat(big, k = 1) { this.noise(big ? 900 : 1500, 160, big ? .35 : .18, .55 * k, "lowpass"); this.tone(big ? 120 : 190, 50, big ? .28 : .12, .5 * k); },
@@ -609,6 +609,9 @@ const snd = {
   ready() { this.tone(660, 990, .12, .12, "triangle"); },
   freeze() { [1568, 1319, 1047, 784].forEach((f, i) => this.tone(f, f * .98, .3, .12, "triangle", i * .07)); this.noise(6000, 2500, .5, .1, "highpass"); },
   thaw() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, .22, .12, "triangle", i * .06)); },
+  wind() { this.noise(240, 900, 1.35, .22); this.noise(1100, 260, 1.9, .5, "bandpass", 1.25); },
+  shatter(k = 1) { this.noise(7000, 2600, .28, .3 * k, "highpass"); [2350, 3140, 4180].forEach((f, i) => this.tone(f * rnd(.95, 1.05), f * .9, .22, .07 * k, "triangle", i * .025)); this.tone(110, 45, .2, .5 * k); },
+  thud() { this.tone(150, 45, .22, .8); this.noise(700, 160, .25, .5, "lowpass"); },
   bells() { for (let i = 0; i < 6; i++) [3100, 4150, 5230].forEach((f) => this.tone(f * rnd(.98, 1.02), f, .1, .035, "sine", i * .17 + (i % 2) * .03)); },
   win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(f, f, .26, .15, "triangle", i * .11)); },
   lose() { [440, 392, 330, 262].forEach((f, i) => this.tone(f, f * .97, .4, .15, "triangle", i * .19)); },
@@ -666,7 +669,7 @@ let fighters = [], balls = [], popups = [], cocoa = null;
 class Fighter {
   constructor(data, team, { big = false, me = false, skill = .4 } = {}) {
     Object.assign(this, { id: data.id, data, team, big, me, skill, k: big ? 2 : 1.18, max: big ? 8 : 3, pos: V(), vel: V(), knock: V(), want: V(), heading: team ? 0 : Math.PI, aimDir: team ? 0 : Math.PI,
-      phase: rnd(9), state: "ok", thaw: 0, inv: 0, charge: -1, need: 0, cool: rnd(.4, 1.6), swing: 0, dive: 0, diveCool: 0, hurt: 0, squash: 0, heal: 0, cheer: false, tGoal: 0, goal: V(), cozy: 0, target: null, stepD: 0, side: 1, warm: 0 });
+      phase: rnd(9), state: "ok", thaw: 0, inv: 0, charge: -1, need: 0, cool: rnd(.4, 1.6), swing: 0, dive: 0, diveCool: 0, hurt: 0, squash: 0, heal: 0, cheer: false, tGoal: 0, goal: V(), cozy: 0, tumble: 0, blown: 0, seen: null, duck: false, target: null, stepD: 0, side: 1, warm: 0 });
     this.hp = this.max;
     const o = this.obj = new THREE.Group(); o.rotation.order = "YXZ"; this.body = new THREE.Group(); this.body.scale.setScalar(VS * this.k); o.add(this.body);
     this.mat = chonkMaterial(); this.torso = new THREE.Group(); this.body.add(this.torso); this.bone = {};
@@ -725,7 +728,7 @@ function hurt(f, dmg, b, x, z) {
   if (f.hp <= 0) freeze(f, mine); hudDirty = true; return true;
 }
 function freeze(f, mine) {
-  f.state = "frozen"; f.hp = 0; f.thaw = 0; f.charge = -1; f.dive = 0; f.squash = 1; f.vel.set(0, 0, 0); f.knock.multiplyScalar(.4); f.man.visible = f.carrot.visible = true; f.ball.visible = false;
+  f.state = "frozen"; f.hp = 0; f.thaw = 0; f.charge = -1; f.dive = f.tumble = 0; f.squash = 1; f.vel.set(0, 0, 0); f.knock.multiplyScalar(.4); f.man.visible = f.carrot.visible = true; f.ball.visible = false;
   f.heading = rnd(-.25, .25);
   puff(f.pos.x, .9 * f.k, f.pos.z, 30 * f.k, { v: 3.6, up: 5, size: .15 }); snd.freeze(); slow = .22;
   if (mine) { addScore(f.big ? 150 : 50, f.pos, 2.5 * f.k, "Snowman! +"); stats.men++; }
@@ -750,8 +753,11 @@ function spotFor(f) {
 }
 function think(f, dt) {
   const foes = alive(1 - f.team), speed = f.big ? 2.3 : f.team ? 2.7 + f.skill * 1.7 : 3.9; f.want.set(0, 0, 0);
-  if (!foes.length) return;
+  if (!foes.length || f.tumble > 0) { f.charge = -1; return; }
   f.tGoal -= dt; let rush = false;
+  // weather sense: duck under gusts and step away from icicle shadows, better with skill
+  if (gust && !f.big) { if (f.seen !== gust) { f.seen = gust; f.duck = Math.random() < .3 + f.skill * .5; } const ahead = (f.pos.x - gust.x) * gust.dir; if (f.duck && f.dive <= 0 && gust.t > WARN && ahead > 0 && ahead < 2.6 && Math.abs(f.pos.z - gust.z) < gust.hw + .3) { f.dive = .42; f.inv = Math.max(f.inv, .3); f.charge = -1; f.knock.set(Math.sin(f.heading) * 5, 0, Math.cos(f.heading) * 5); } }
+  for (const c of icicles) if (!c.down && c.t > .25 && f.spot !== c) { const dx = f.pos.x - c.x, dz = f.pos.z - c.z, d = Math.hypot(dx, dz) || .01; if (d < 1.6) { f.spot = c; if (Math.random() < .4 + f.skill * .55) { f.dodgeV = d < .05 ? V(1, 0, 0) : V(dx / d, 0, dz / d); f.dodgeT = .5; } } }
   if (f.team === 0) { // teammates run over to thaw a frozen friend; the player comes first
     const cold = fighters.filter((o) => o.team === 0 && o.state === "frozen").sort((a, b) => (b.me - a.me) || a.pos.distanceTo(f.pos) - b.pos.distanceTo(f.pos))[0];
     if (cold) { const helper = alive(0).filter((o) => !o.me).sort((a, b) => a.pos.distanceTo(cold.pos) - b.pos.distanceTo(cold.pos))[0]; if (helper === f) { const d = V().subVectors(f.pos, cold.pos).setY(0); if (d.length() < .01) d.set(1, 0, 0); f.goal.copy(cold.pos).addScaledVector(d.normalize(), 1.15); rush = true; f.tGoal = .4; } }
@@ -782,6 +788,64 @@ function think(f, dt) {
   }
 }
 
+/* ============================ weather ============================
+   Gusts sweep a marked lane and send Chonks tumbling: slide under, leave the lane, or stand behind a wall.
+   Icicles drop where a shadow grows, smash whatever they land on, then stand as cover until they crumble. */
+const env = (x, z) => ({ v: V(x, 0, z), by: {}, giant: false });
+const chevGeo = (() => { const c = []; for (let i = 0; i < 7; i++) for (let k = 0; k < 3; k++) c.push({ x: 3 - Math.abs(i - 3) + k, y: 0, z: i, color: 0xffffff }); return meshVoxels(c, [-3, 0, -3.5], .2).scale(1, .05, 1); })();
+const chevrons = new THREE.InstancedMesh(chevGeo, new THREE.MeshBasicMaterial({ color: 0x3a5be0, transparent: true, opacity: 0, depthWrite: false }), 18); chevrons.frustumCulled = false; scene.add(chevrons);
+const lane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x5c7cf0, transparent: true, opacity: 0, depthWrite: false })); lane.position.y = .02; scene.add(lane);
+const SN = 80, streaks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, .07, .07), lit(0xffffff), SN), streak = Array.from({ length: SN }, () => [Math.random(), Math.random(), Math.random(), rnd(.8, 2.6)]);
+streaks.frustumCulled = false; scene.add(streaks); { const c = new THREE.Color(); for (let i = 0; i < SN; i++) streaks.setColorAt(i, c.setHex(i % 3 ? 0xffffff : 0x8ba4f5)); }
+const icicleGeo = (() => { const c = []; let q = 31; for (let y = 0; y < 24; y++) { const R = Math.min(3.6, .3 + y * .15 + (y % 6 === 5 ? .45 : 0)); for (let x = -4; x < 4; x++) for (let z = -4; z < 4; z++) if (Math.hypot(x + .5, z + .5) <= Math.max(R, .75)) { q = (q * 16807) % 2147483647; c.push({ x, y, z, color: y > 21 ? 0xffffff : [0xa9dcff, 0xc9ecff, 0x86c6f7, 0xe6f7ff][q % 4] }); } } return meshVoxels(c, [0, 0, 0], .105); })();
+const iceMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .18, metalness: .05, emissive: 0x4f9be0, emissiveIntensity: .22 });
+const spotGeo = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), rimGeo = new THREE.RingGeometry(.94, 1.1, 24).rotateX(-Math.PI / 2);
+const spotMat = new THREE.MeshBasicMaterial({ color: 0x27348c, transparent: true, opacity: .5, depthWrite: false }), rimMat = new THREE.MeshBasicMaterial({ color: 0x27348c, transparent: true, opacity: .9, depthWrite: false });
+const GUST = 17, WARN = 1.4, DROP = 1.25, FALL = .42; let gust = null, icicles = [], hazardT = 9, drops = [];
+function startGust() {
+  const m = me(), hw = Math.min(2.5 + round * .12, 3.6), z = clamp(m && Math.random() < .6 ? m.pos.z + rnd(-1.5, 1.5) : rnd(-7.5, 7.5), -AZ + hw, AZ - hw);
+  gust = { dir: Math.random() < .5 ? 1 : -1, z, hw, t: 0, met: new Set() }; gust.x = -gust.dir * (AX + 4); snd.wind(); hint("<b>Gust!</b> Slide under it, or get behind a wall.", 2);
+}
+function startIcicles() {
+  const n = Math.min(4 + Math.floor(round * .7), 11), targets = shuffle(fighters.filter((f) => f.state === "ok")).slice(0, Math.ceil(n * .4)); hint("<b>Icicles!</b> Get clear of the shadows.", 2);
+  for (let i = 0; i < n; i++) { const f = targets[i]; drops.push({ at: i * .24 + rnd(.15), x: clamp(f ? f.pos.x + rnd(-1, 1) : rnd(-AX + 1, AX - 1), -AX + .8, AX - .8), z: clamp(f ? f.pos.z + rnd(-1, 1) : rnd(-AZ + 1, AZ - 1), -AZ + .8, AZ - .8) }); }
+}
+function dropIcicle(x, z) {
+  const m = new THREE.Mesh(icicleGeo, iceMat); m.castShadow = true; m.visible = false; m.rotation.y = Math.floor(rnd(4)) * Math.PI / 2; const s = new THREE.Mesh(spotGeo, spotMat), k = new THREE.Mesh(rimGeo, rimMat); s.position.set(x, .035, z); k.position.set(x, .04, z); scene.add(m, s, k);
+  icicles.push({ x, z, m, s, k, t: 0, down: false, stay: rnd(4.5, 7), r: .42 }); snd.tone(1900, 1500, .12, .04, "sine");
+}
+function removeIcicle(c, burst) { scene.remove(c.m, c.s, c.k); c.gone = true; icicles.splice(icicles.indexOf(c), 1); if (burst) { puff(c.x, .9, c.z, 22, { v: 3, up: 3.4, size: .17, color: 0xb4e0ff }); const m = me(); snd.shatter(m ? clamp(1.1 - Math.hypot(c.x - m.pos.x, c.z - m.pos.z) / 15, .15, 1) : .5); } }
+function clearWeather() { gust = null; drops = []; for (const c of [...icicles]) removeIcicle(c); }
+const sheltered = (f, g) => blocks.some((b) => b.level === 0 && Math.abs(b.z - f.pos.z) < .85 && (f.pos.x - b.x) * g.dir > .2 && (f.pos.x - b.x) * g.dir < 2.4);
+function stepWeather(dt) {
+  if (mode === "play" && round > 1) {
+    hazardT -= dt; if (hazardT <= 0 && !gust && !drops.length) { const ice = round > 2 && (round === 3 ? modeT < 8 || Math.random() < .5 : Math.random() < .5); ice ? startIcicles() : startGust(); hazardT = Math.max(5, rnd(9.5, 13) - round * .45); }
+  }
+  for (const d of drops) { d.at -= dt; if (d.at <= 0 && !TREES.some((t) => Math.hypot(t.x - d.x, t.z - d.z) < 1.5)) dropIcicle(d.x, d.z); } drops = drops.filter((d) => d.at > 0);
+  for (const c of [...icicles]) {
+    c.t += dt; if (!c.down) { const f = clamp((c.t - DROP + FALL) / FALL, 0, 1); c.m.visible = f > 0; c.m.position.set(c.x, lerp(17, -.35, f * f), c.z); c.s.scale.setScalar(clamp(c.t / DROP, .12, 1)); if (c.t < DROP) continue;
+      c.down = true; scene.remove(c.s, c.k); puff(c.x, .3, c.z, 14, { v: 4, up: 3.5, size: .12 }); puff(c.x, .5, c.z, 8, { v: 3, up: 4, size: .15, color: 0xb4e0ff }); footprint(c.x, c.z, rnd(3), 5);
+      const m = me(), near = m ? clamp(1.1 - Math.hypot(c.x - m.pos.x, c.z - m.pos.z) / 13, 0, 1) : 0; snd.shatter(Math.max(.15, near)); shake(.3 * near);
+      for (const f of fighters) if (f.state === "ok" && f.dive <= 0 && Math.hypot(f.pos.x - c.x, f.pos.z - c.z) < 1 + f.r * .45) { const d = V(f.pos.x - c.x, 0, f.pos.z - c.z); if (d.length() < .05) d.set(1, 0, 0); hurt(f, 1, env(d.x, d.z)); }
+      for (const b of [...blocks]) if (Math.abs(b.x - c.x) < .95 && Math.abs(b.z - c.z) < .85) hitBlock(b, 9); }
+    else if (c.t > DROP + c.stay) removeIcicle(c, true); else if (c.t > DROP + c.stay - .5) c.m.rotation.z = Math.sin(c.t * 60) * .04;
+  }
+  if (!gust) return; const g = gust; g.t += dt; if (g.t < WARN) return; g.x += g.dir * GUST * dt;
+  for (let i = 0; i < 3; i++) puff(g.x - g.dir * rnd(1.5), rnd(.1, 2), g.z + rnd(-g.hw, g.hw), 1, { v: 1.5, up: 2.4, size: rnd(.12, .34), life: .55, grav: 5, dir: { x: g.dir * 9, z: 0 } });
+  for (const b of balls) if (Math.abs(b.p.z - g.z) < g.hw && (g.x - b.p.x) * g.dir > 0 && (g.x - b.p.x) * g.dir < 7) b.v.x += g.dir * 30 * dt;
+  for (const b of [...blocks]) if (b.level > 0 && !g.met.has(b) && Math.abs(b.z - g.z) < g.hw && (g.x - b.x) * g.dir > 0) { g.met.add(b); hitBlock(b, 1); }
+  if (mode === "play") for (const f of fighters) { const past = (g.x - f.pos.x) * g.dir; if (g.met.has(f) || f.state !== "ok" || past < 0 || past > 2.5 || Math.abs(f.pos.z - g.z) > g.hw + .15) continue; g.met.add(f);
+    if (f.dive > 0) { if (f.me) addScore(15, f.pos, 2, "Ducked! +"); continue; } if (sheltered(f, g)) { if (f.me) pop(f.pos.x, 2.2, f.pos.z, "Safe!", "#ffffff"); continue; }
+    f.tumble = .95; f.blown = g.dir; f.charge = -1; f.dodgeT = 0; f.vel.set(0, 0, 0); f.knock.set(g.dir * (f.big ? 7 : 16.5), 0, rnd(-1.5, 1.5)); if (f.me) { shake(.4); pop(f.pos.x, 2.3, f.pos.z, "Whoa!", "#ffffff", 25); } }
+  if (g.x * g.dir > AX + 8) gust = null;
+}
+function drawWeather() {
+  const g = gust, w = g ? clamp(g.t / .25, 0, 1) * (g.t < WARN ? 1 : clamp(1 - (g.t - WARN) * 1.4, 0, 1)) : 0; chevrons.visible = lane.visible = w > 0; streaks.visible = !!g && g.t > WARN - .15; if (!g) return;
+  chevrons.material.opacity = w * (.5 + .25 * Math.sin(g.t * 14)); lane.material.opacity = w * .2; lane.position.z = g.z; lane.scale.set(AX * 2, 1, g.hw * 2);
+  for (let i = 0; i < 18; i++) { const row = Math.floor(i / 9), x = ((((i % 9) / 9 + g.t * .32) % 1) * 2 - 1) * AX * g.dir, k = Math.min(1, (AX - Math.abs(x)) * .8); chevrons.setMatrixAt(i, mat4.compose(V(x, .05, g.z + (row - .5) * g.hw * 1.05), quat.setFromAxisAngle(UP, g.dir > 0 ? 0 : Math.PI), V(k, 1, k))); } chevrons.instanceMatrix.needsUpdate = true;
+  for (let i = 0; i < SN; i++) { const [a, b, c, l] = streak[i], x = g.x - g.dir * ((a * 9 + g.t * (4 + b * 6)) % 9), k = Math.abs(x) < AX + 4 ? 1 : 0; streaks.setMatrixAt(i, mat4.makeScale(l * k, k, k).setPosition(x, .15 + b * 2.3, g.z + (c * 2 - 1) * g.hw)); } streaks.instanceMatrix.needsUpdate = true;
+}
+
 /* ============================ the player ============================ */
 const input = { x: 0, z: 0, keys: new Set(), mouse: new THREE.Vector2(0, .2), hold: false, release: false, auto: false, dive: false, touch: false, sx: 0, sz: 0 };
 const ray = new THREE.Raycaster(), box = new THREE.Box3(), hitP = V(), floor0 = new THREE.Plane(UP, 0);
@@ -810,11 +874,12 @@ function control(f, dt) {
   let x = input.sx, z = input.sz; const k = input.keys, on = (...a) => a.some((c) => k.has(c));
   x += on("KeyD", "ArrowRight") - on("KeyA", "ArrowLeft"); z += on("KeyS", "ArrowDown") - on("KeyW", "ArrowUp"); const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; } input.x = x; input.z = z;
   f.want.set(x, 0, z).multiplyScalar(f.charge > .25 ? 3 : 5.4); f.cool -= dt * (f.cozy > 0 ? 2 : 1);
-  if (input.dive && f.diveCool <= 0) { f.dive = .42; f.diveCool = 1.25; f.inv = Math.max(f.inv, .4); f.charge = -1; const a = l > .1 ? Math.atan2(x, z) : f.heading; f.knock.set(Math.sin(a) * 11.5, 0, Math.cos(a) * 11.5); f.heading = a; snd.noise(1400, 500, .35, .25); }
+  if (input.dive && f.diveCool <= 0 && f.tumble <= 0) { f.dive = .42; f.diveCool = 1.25; f.inv = Math.max(f.inv, .4); f.charge = -1; const a = l > .1 ? Math.atan2(x, z) : f.heading; f.knock.set(Math.sin(a) * 11.5, 0, Math.cos(a) * 11.5); f.heading = a; snd.noise(1400, 500, .35, .25); }
   input.dive = false;
+  if (f.tumble > 0) { f.want.set(0, 0, 0); f.charge = -1; }
   const giant = f.charge >= FULL, sp = playerAim(f, giant); f.aimDir = Math.atan2(aim.p.x - f.pos.x, aim.p.z - f.pos.z);
   if (mode !== "play") { input.release = false; f.charge = -1; return; }
-  if (input.hold && f.charge < 0 && f.cool <= 0 && f.dive <= 0) f.charge = 0;
+  if (input.hold && f.charge < 0 && f.cool <= 0 && f.dive <= 0 && f.tumble <= 0) f.charge = 0;
   if (f.charge >= 0) {
     const was = f.charge; f.charge += dt * (f.cozy > 0 ? 1.6 : 1); if (was < FULL && f.charge >= FULL) snd.ready();
     if (!input.hold) { throwBall(f, aim.p, was >= FULL, sp, !aim.block); f.cool = was >= FULL ? .5 : .3; }
@@ -833,7 +898,7 @@ function pose(f, dt) {
   const sq = Math.sin(f.squash * Math.PI) * .28; t.scale.set(1 + sq * .6, 1 - sq, 1 + sq * .6);
   const frozen = f.state === "frozen"; for (const p of ["leftArm", "rightArm", "leftLeg", "rightLeg"]) b[p].visible = !frozen;
   f.ball.visible = false;
-  if (frozen) { const w = Math.sin(uTime.value * 26) * f.thaw * .07; f.obj.rotation.set(0, f.heading, w); f.man.scale.setScalar(1 - Math.max(0, f.squash - .6) * 1.2); f.obj.position.copy(f.pos); return; }
+  if (frozen) { f.body.position.y = 0; const w = Math.sin(uTime.value * 26) * f.thaw * .07; f.obj.rotation.set(0, f.heading, w); f.man.scale.setScalar(1 - Math.max(0, f.squash - .6) * 1.2); f.obj.position.copy(f.pos); return; }
   const fight = f.charge >= 0 || f.swing > 0 || f.me && mode !== "menu" && !f.cheer, face = f.cheer || mode === "menu" ? f.menuA ?? 0 : fight || sp < .6 ? f.aimDir : Math.atan2(f.vel.x, f.vel.z);
   f.heading += wrap(face - f.heading) * damp(14, dt);
   const s = Math.sin(f.phase), m = clamp(sp / 3, 0, 1); let tilt = 0, y = 0;
@@ -849,6 +914,7 @@ function pose(f, dt) {
   if (f.cheer) { const h = Math.abs(Math.sin(uTime.value * 7 + f.phase * .1)); y = h * .45; if (!f.data.lockL) b.leftArm.rotation.set(-2.7, 0, -.5); if (!f.data.lockR) b.rightArm.rotation.set(-2.7, 0, .5); }
   if (mode === "menu" && f.me) { const h = (uTime.value * .9) % 1; f.ball.visible = true; f.ball.scale.setScalar(2.3); f.ball.position.set(8.2 * sgn, 6.4 + Math.sin(h * Math.PI) * 9, 4.2); A.rotation.set(-1.25 - .25 * (h < .12 || h > .9 ? 1 : 0), 0, .25 * sgn); }
   t.rotation.x -= f.hurt * .4; if (f.dive > 0) { const q = Math.sin(clamp(f.dive / .42, 0, 1) * Math.PI); tilt = 1.3 * Math.min(1, q * 1.6); y = .22 * q; A.rotation.set(-2.9, 0, 0); }
+  if (f.tumble > 0) { const q = 1 - f.tumble / .95, h = .85 * f.k; f.heading = f.blown * Math.PI / 2; tilt = q * Math.PI * 4; y = h + Math.sin(Math.min(1, q * 1.1) * Math.PI) * .9; f.body.position.y = -h; b.leftArm.rotation.set(0, 0, -1.6); b.rightArm.rotation.set(0, 0, 1.6); } else f.body.position.y = 0;
   f.obj.rotation.set(tilt, f.heading, 0); f.obj.position.set(f.pos.x, y, f.pos.z);
 }
 
@@ -861,12 +927,13 @@ const cocoaGeo = (() => { const c = []; for (let x = 0; x < 7; x++) for (let y =
 function separate(f, dt) {
   const R = f.r; f.pos.x = clamp(f.pos.x, -AX + R, AX - R); f.pos.z = clamp(f.pos.z, -AZ + R, AZ - R);
   for (const b of blocks) { if (b.level > 0) continue; const nx = clamp(f.pos.x, b.x - BW / 2, b.x + BW / 2), nz = clamp(f.pos.z, b.z - BD / 2, b.z + BD / 2), dx = f.pos.x - nx, dz = f.pos.z - nz, d = Math.hypot(dx, dz);
-    if (d < R * .85) { if (f.big) { hitBlock(b, 9); break; } if (d > 1e-4) { f.pos.x = nx + dx / d * R * .85; f.pos.z = nz + dz / d * R * .85; } else f.pos.z += (f.pos.z > b.z ? 1 : -1) * dt * 6; } }
+    if (d < R * .85) { if (f.big) { hitBlock(b, 9); break; } if (f.tumble > 0) { hitBlock(b, 9); f.knock.multiplyScalar(.55); break; } if (d > 1e-4) { f.pos.x = nx + dx / d * R * .85; f.pos.z = nz + dz / d * R * .85; } else f.pos.z += (f.pos.z > b.z ? 1 : -1) * dt * 6; } }
+  for (const t of icicles) if (t.down) { const dx = f.pos.x - t.x, dz = f.pos.z - t.z, d = Math.hypot(dx, dz) || 1e-3; if (d < R + t.r) { if (f.big || f.tumble > 0) { removeIcicle(t, true); break; } f.pos.x = t.x + dx / d * (R + t.r); f.pos.z = t.z + dz / d * (R + t.r); } }
   for (const t of TREES) { const dx = f.pos.x - t.x, dz = f.pos.z - t.z, d = Math.hypot(dx, dz) || 1e-3; if (d < R + t.r) { f.pos.x = t.x + dx / d * (R + t.r); f.pos.z = t.z + dz / d * (R + t.r); } }
   for (const o of fighters) if (o !== f) { const dx = f.pos.x - o.pos.x, dz = f.pos.z - o.pos.z, d = Math.hypot(dx, dz) || 1e-3, m = R + o.r; if (d < m) { const k = (o.state === "frozen" ? 1 : .5) * (m - d) / d; f.pos.x += dx * k; f.pos.z += dz * k; } }
 }
 function stepFighter(f, dt) {
-  f.inv -= dt; f.diveCool -= dt; f.dive = Math.max(0, f.dive - dt); f.cozy = Math.max(0, f.cozy - dt);
+  f.inv -= dt; f.diveCool -= dt; f.dive = Math.max(0, f.dive - dt); f.tumble = Math.max(0, f.tumble - dt); f.cozy = Math.max(0, f.cozy - dt);
   if (f.state === "frozen") {
     f.want.set(0, 0, 0); f.vel.set(0, 0, 0); const pal = alive(f.team).find((o) => o.pos.distanceTo(f.pos) < 1.15 + o.r + f.r * .5);
     if (f.team === 0 && mode === "play") { f.thaw = clamp(f.thaw + (pal ? dt / 1.5 : -dt * .4), 0, 1); if (pal && Math.random() < dt * 14) puff(f.pos.x, rnd(.3, 1), f.pos.z, 1, { v: 2, up: 3 }); if (f.thaw >= 1) { unfreeze(f); if (pal.me) addScore(30, f.pos, 2.2, "Thawed! +"); } }
@@ -874,8 +941,10 @@ function stepFighter(f, dt) {
   else if (f.cheer) f.want.set(0, 0, 0);
   else if (f.me && !sim.auto) control(f, dt); else think(f, dt);
   if (f.team === 0 && f.state === "ok" && f.hp < f.max) { f.heal += dt; if (f.heal > 7) { f.heal = 0; f.hp++; hudDirty = true; } }
-  const ice = onIce(f.pos.x, f.pos.z), a = damp(ice ? 1.6 : 13, dt); f.vel.lerp(f.want, a); f.pos.addScaledVector(f.vel, dt); f.pos.addScaledVector(f.knock, dt); f.knock.multiplyScalar(1 - damp(f.dive > 0 ? 1.6 : ice ? 2 : 7, dt));
+  const ice = onIce(f.pos.x, f.pos.z), a = damp(ice ? 1.6 : 13, dt); f.vel.lerp(f.want, a); f.pos.addScaledVector(f.vel, dt); f.pos.addScaledVector(f.knock, dt); f.knock.multiplyScalar(1 - damp(f.dive > 0 ? 1.6 : f.tumble > 0 ? 1.5 : ice ? 2 : 7, dt));
   separate(f, dt);
+  if (f.tumble > 0) { if (Math.random() < dt * 30) puff(f.pos.x, rnd(.2, 1), f.pos.z, 1, { v: 1.5, up: 2 }); if (f.pos.x * f.blown > AX - f.r - .03) { // slammed into the fence
+    f.tumble = Math.min(f.tumble, .18); f.knock.set(-f.blown * 3.5, 0, 0); puff(f.pos.x, .7, f.pos.z, 18, { v: 3, up: 4, size: .14 }); f.inv = 0; hurt(f, 1, env(-f.blown, 0)); pop(f.pos.x, 2 * f.k, f.pos.z, "Thud!", "#ffffff", 25); snd.thud(); if (f.me) shake(.5); } }
   f.stepD += (f.vel.length() + (f.dive > 0 ? 9 : 0)) * dt;
   if (f.stepD > .55) { f.stepD = 0; f.side2 = -(f.side2 || 1); if (!ice && f.state === "ok") { const h = f.dive > 0 ? f.heading : Math.atan2(f.vel.x, f.vel.z), o = .15 * f.side2 * f.k; footprint(f.pos.x + Math.cos(h) * o, f.pos.z - Math.sin(h) * o, h, f.k); if (f.dive > 0) puff(f.pos.x, .1, f.pos.z, 5, { v: 2, up: 2 }); } if (f.me && mode !== "menu") snd.step(); }
   if (cocoa && f.state === "ok" && f.pos.distanceTo(cocoa.pos) < .8 + f.r) {
@@ -892,6 +961,7 @@ function stepBall(b, dt) {
     b.hitF = f; hurt(f, b.giant ? 2 : 1, b); splat(b, b.p.x, b.p.y, b.p.z); return;
   }
   const w = blockedAt(b.p.x, b.p.y, b.p.z, b.r); if (w) { hitBlock(w, b.giant ? 2 : 1); splat(b, b.p.x, b.p.y, b.p.z); return; }
+  for (const t of icicles) if (t.down && b.p.y < 2.2 && Math.hypot(b.p.x - t.x, b.p.z - t.z) < t.r + b.r) { removeIcicle(t, true); splat(b, b.p.x, b.p.y, b.p.z); return; }
   for (const t of TREES) if (b.p.y < 2.6 && Math.hypot(b.p.x - t.x, b.p.z - t.z) < t.r + b.r) { splat(b, b.p.x, b.p.y, b.p.z); return; }
   if (b.p.y < b.r * .5 || b.life < 0) splat(b, b.p.x, .1, b.p.z);
 }
@@ -901,6 +971,7 @@ function step(dt) {
   modeT += dt;
   if (mode === "intro" && modeT > 1.7) { mode = "play"; modeT = 0; banner(""); }
   for (const f of fighters) stepFighter(f, dt);
+  stepWeather(dt);
   const n = Math.ceil(dt / .012); for (const b of balls) for (let i = 0; i < n && !b.dead; i++) stepBall(b, dt / n);
   balls = balls.filter((b) => !b.dead);
   if (mode === "play") {
@@ -916,14 +987,14 @@ function animate(dt) {
   for (let i = 0; i < PN; i++) { const b = bit[i]; if (b.life <= 0) { if (b.on) { b.on = false; bits.setMatrixAt(i, mat4.makeScale(0, 0, 0)); } continue; } b.on = true; b.life -= dt; b.vy -= b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y < b.s / 2) { b.y = b.s / 2; b.vy *= -.25; b.vx *= .6; b.vz *= .6; } const s = b.s * clamp(b.life / b.max * 2.2, 0, 1); bits.setMatrixAt(i, mat4.makeScale(s, s, s).setPosition(b.x, b.y, b.z)); }
   bits.instanceMatrix.needsUpdate = true;
   if (skyT < 1) { skyT = Math.min(1, skyT + dt / 3); paintSky(skyFrom, skyTo, skyT); }
-  drawAim();
+  drawAim(); drawWeather();
 }
 
 /* aiming arc */
 const dots = new THREE.InstancedMesh(new THREE.BoxGeometry(.11, .11, .11), lit(0xd62a42), 16); dots.frustumCulled = false; scene.add(dots);
 const mark = new THREE.Mesh(new THREE.RingGeometry(.4, .56, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xd62a42, transparent: true, opacity: .9, depthWrite: false })); scene.add(mark);
 function drawAim() {
-  const f = me(), on = f && f.state === "ok" && (mode === "play" || mode === "intro") && !sim.auto; dots.visible = mark.visible = !!on; if (!on) return;
+  const f = me(), on = f && f.state === "ok" && f.tumble <= 0 && (mode === "play" || mode === "intro") && !sim.auto; dots.visible = mark.visible = !!on; if (!on) return;
   const giant = f.charge >= FULL, a = handPos(f, giant), { v, T } = arc(a, aim.p, giant ? 13 : 17.5, !aim.block);
   for (let i = 0; i < 16; i++) { const t = T * (i + 1) / 17, s = giant ? 1.7 : 1; dots.setMatrixAt(i, mat4.makeScale(s, s, s).setPosition(a.x + v.x * t, Math.max(.06, a.y + v.y * t - .5 * G * t * t), a.z + v.z * t)); }
   dots.instanceMatrix.needsUpdate = true; mark.position.set(aim.p.x, aim.block ? aim.p.y + .4 : .04, aim.p.z); mark.scale.setScalar(giant ? 2.4 : aim.foe ? 1.5 * aim.foe.k : .9);
@@ -986,7 +1057,7 @@ function drawHud() {
     if (el.children.length !== fs.length || el.dataset.ids !== fs.map((f) => f.id).join()) { el.dataset.ids = fs.map((f) => f.id).join(); el.replaceChildren(...fs.map((f) => { const d = document.createElement("div"); d.className = "face" + (f.me ? " me" : ""); d.append(faceCopy(f.id)); return d; })); }
     fs.forEach((f, i) => el.children[i].classList.toggle("out", f.state === "frozen")); }
 }
-function clearField() { for (const f of fighters) f.remove(); fighters = []; for (const b of balls) scene.remove(b.m); balls = []; popups = []; if (cocoa) { scene.remove(cocoa.m); cocoa = null; } }
+function clearField() { clearWeather(); for (const f of fighters) f.remove(); fighters = []; for (const b of balls) scene.remove(b.m); balls = []; popups = []; if (cocoa) { scene.remove(cocoa.m); cocoa = null; } }
 async function showMenu() {
   clearField(); mode = "menu"; setSky(0, true); for (const b of blocks) wallGroup.remove(b.mesh); blocks = []; buildWalls(0);
   $("menu").hidden = false; measure(); $("hud").hidden = $("over").hidden = $("paused").hidden = true; $("best").hidden = !bestScore; $("best").textContent = `Best ${bestScore}`; paused = false; canvas.style.cursor = "";
@@ -1005,12 +1076,13 @@ async function startRound(n) {
   if (!fighters.length) { const us = await Promise.all([chosen, ...mates].map((i) => loadChonk(i))); us.forEach((d, i) => fighters.push(new Fighter(d, 0, { me: !i, skill: .55 }))); fighters.forEach((f, i) => f.pos.set([2.8, -4.4, 6.4][i], 0, [8.2, 7.2, 7.4][i])); }
   for (const f of fighters) { f.cheer = false; if (f.state === "frozen") unfreeze(f, true); f.hp = f.max; f.skill = f.me ? .5 : .55; f.cool = f.me ? 0 : rnd(.5, 1.6); f.tGoal = 0; f.menuA = undefined; f.charge = -1; f.aimDir = Math.PI; }
   foes.forEach((d, i) => { const f = new Fighter(d, 1, { big: i < bigs, skill }); f.pos.set(lerp(-9, 9, foes.length > 1 ? i / (foes.length - 1) : .5) * (foes.length < 3 ? .5 : 1) + rnd(-.6, .6), 0, -rnd(7.6, 9.4)); f.cool = rnd(.8, 2.2); fighters.push(f); });
-  if (cocoa) { scene.remove(cocoa.m); cocoa = null; } cocoaT = rnd(9, 14); buildWalls(n - 1); for (const f of fighters) separate(f, .016);
+  clearWeather(); hazardT = n < 4 ? 3.5 : rnd(4, 8); if (cocoa) { scene.remove(cocoa.m); cocoa = null; } cocoaT = rnd(9, 14); buildWalls(n - 1); for (const f of fighters) separate(f, .016);
   setSky(Math.floor((n - 1) / 2)); hudDirty = true; snd.bells();
   banner(bigs ? `Round ${n}<small>${bigs > 1 ? "Two big Chonks" : "Big Chonk"} on the loose</small>` : `Round ${n}<small>3 against ${foes.length}</small>`);
   if (n === 1) hint(input.touch ? "Left thumb moves. Tap <b>Throw</b>, or hold it for a giant snowball." : "<b>WASD</b> to move. <b>Click</b> to throw, <b>hold</b> for a giant snowball.", 6.5);
-  if (n === 2) hint(input.touch ? "Tap <b>Slide</b> to belly slide under snowballs." : "Press <b>Space</b> to belly slide under snowballs.", 5);
-  if (n === 3) hint("Giant snowballs smash straight through snow walls.", 4.5);
+  if (n === 2) hint(input.touch ? "The wind is picking up. Tap <b>Slide</b> to duck snowballs and gusts." : "The wind is picking up. Press <b>Space</b> to slide under snowballs and gusts.", 5);
+  if (n === 3) hint("It is cold enough for <b>icicles</b> now. Watch the ground for shadows.", 4.5);
+  if (n === 5) hint("Giant snowballs smash straight through snow walls.", 4.5);
 }
 function winRound() { mode = "won"; modeT = 0; stats.score += 100; hudDirty = true; for (const f of fighters) if (!f.team) { if (f.state === "frozen") unfreeze(f, true); f.cheer = true; f.menuA = 0; f.charge = -1; } banner(`${pickOne(["Snow wonder!", "Ice work!", "Chill out!", "Snow problem!"])}<small>Round ${round} cleared, +100</small>`); snd.win(); }
 function loseGame() {
@@ -1129,7 +1201,7 @@ ethCall("0x18160ddd").then(async () => {
   if (w) { $("anyId").value = w; if (last && !id && !IDS.includes(last) && mode === "menu") await pick(last); if (mode === "menu") await loadOwn(w, true); }
   if (id && mode === "menu") await loadOwn(id); else if (!w && last && !IDS.includes(last) && mode === "menu") await loadOwn(String(last));
 }, () => { if (!/(^|\.)chonkit\.xyz$/.test(location.hostname)) { $("any").hidden = true; $("own").hidden = false; } });
-window.chonkSnow = { sim, step, animate, moveCamera, overlay, drawHud, renderer, scene, camera, sky, input, stats, cam, play, startRound, setSky, freeze, resize, get mode() { return mode; }, get round() { return round; }, get fighters() { return fighters; }, get balls() { return balls; }, get blocks() { return blocks; }, get hintT() { return hintT; } };
+window.chonkSnow = { sim, step, animate, moveCamera, overlay, drawHud, renderer, scene, camera, sky, input, stats, cam, play, startRound, setSky, freeze, resize, get mode() { return mode; }, get round() { return round; }, get fighters() { return fighters; }, get balls() { return balls; }, get blocks() { return blocks; }, get hintT() { return hintT; }, startGust, startIcicles, get gust() { return gust; }, get icicles() { return icicles; } };
 </script>
 </body>
 </html>
