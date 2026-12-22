@@ -33,7 +33,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:#5a4a9c;color:var(--snow);font:400 15px/1.55 var(--font);font-synthesis:none;
-  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-adjust:100%}
 #stage,#over2d{position:fixed;inset:0;width:100%;height:100%;display:block}
 #stage{touch-action:none}
 #over2d{pointer-events:none}
@@ -138,7 +138,8 @@ button{cursor:pointer;border:0;touch-action:manipulation}
 #banner small{display:block;font:400 25px/1.2 var(--font);margin:20px auto 0;color:#fff;text-shadow:none;background:var(--ink);clip-path:var(--notch);width:max-content;max-width:90vw;padding:12px 18px 7px}
 #banner.in{animation:pop .45s steps(6)}
 @keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
-.touch{position:absolute;pointer-events:auto;touch-action:none;display:grid;place-items:center;color:#fff;font:400 20px/1 var(--font);padding-top:4px;border-radius:50%;-webkit-touch-callout:none}
+.touch,.touch *{touch-action:none;-webkit-user-select:none;user-select:none}
+.touch{position:absolute;pointer-events:auto;display:grid;place-items:center;color:#fff;font:400 20px/1 var(--font);padding-top:4px;border-radius:50%;-webkit-touch-callout:none}
 #tThrow{right:calc(20px + var(--sr));bottom:calc(74px + var(--sb));width:104px;height:104px;background:rgba(214,42,66,.88);box-shadow:inset 0 -8px 0 rgba(0,0,0,.22)}
 #tDive{right:calc(136px + var(--sr));bottom:calc(66px + var(--sb));width:72px;height:72px;font-size:15px;background:rgba(43,33,89,.86)}
 #stick{left:0;top:0;width:120px;height:120px;margin:-60px;background:rgba(29,22,64,.3);border:3px solid rgba(255,255,255,.55);pointer-events:none}
@@ -847,7 +848,7 @@ function drawWeather() {
 }
 
 /* ============================ the player ============================ */
-const input = { x: 0, z: 0, keys: new Set(), mouse: new THREE.Vector2(0, .2), hold: false, release: false, auto: false, dive: false, touch: false, sx: 0, sz: 0 };
+const input = { x: 0, z: 0, keys: new Set(), mouse: new THREE.Vector2(0, .2), hold: false, tap: 0, release: false, auto: false, dive: false, touch: false, sx: 0, sz: 0 };
 const ray = new THREE.Raycaster(), box = new THREE.Box3(), hitP = V(), floor0 = new THREE.Plane(UP, 0);
 const aim = { p: V(0, .8, -5), foe: null, block: false };
 function playerAim(f, giant) {
@@ -879,9 +880,10 @@ function control(f, dt) {
   if (f.tumble > 0) { f.want.set(0, 0, 0); f.charge = -1; }
   const giant = f.charge >= FULL, sp = playerAim(f, giant); f.aimDir = Math.atan2(aim.p.x - f.pos.x, aim.p.z - f.pos.z);
   if (mode !== "play") { input.release = false; f.charge = -1; return; }
-  if (input.hold && f.charge < 0 && f.cool <= 0 && f.dive <= 0 && f.tumble <= 0) f.charge = 0;
+  input.tap -= dt; // a tap that lands between frames or during the cooldown still counts
+  if ((input.hold || input.tap > 0) && f.charge < 0 && f.cool <= 0 && f.dive <= 0 && f.tumble <= 0) f.charge = 0;
   if (f.charge >= 0) {
-    const was = f.charge; f.charge += dt * (f.cozy > 0 ? 1.6 : 1); if (was < FULL && f.charge >= FULL) snd.ready();
+    input.tap = 0; const was = f.charge; f.charge += dt * (f.cozy > 0 ? 1.6 : 1); if (was < FULL && f.charge >= FULL) snd.ready();
     if (!input.hold) { throwBall(f, aim.p, was >= FULL, sp, !aim.block); f.cool = was >= FULL ? .5 : .3; }
   }
   input.release = false;
@@ -1109,10 +1111,15 @@ addEventListener("blur", () => { input.keys.clear(); input.hold = false; if (mod
 document.addEventListener("visibilitychange", () => { if (document.hidden && mode === "play") setPaused(true); });
 const toMouse = (e) => input.mouse.set(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2);
 addEventListener("contextmenu", (e) => { if (mode !== "menu") e.preventDefault(); });
+/* iPhones ignore user-scalable=no, so quick taps on Throw, or both thumbs at once, zoomed the page. Cancel those gestures at the source. */
+const still_ = (e) => { if (e.cancelable) e.preventDefault(); };
+for (const el of [canvas, $("tThrow"), $("tDive")]) for (const t of ["touchstart", "touchmove", "touchend"]) el.addEventListener(t, still_, { passive: false });
+for (const t of ["gesturestart", "gesturechange", "dblclick"]) document.addEventListener(t, still_, { passive: false });
+document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) still_(e); }, { passive: false });
 const stick = $("stick"), knob = stick.firstElementChild; let sid = null, s0 = [0, 0];
 canvas.addEventListener("pointerdown", (e) => {
   if (e.pointerType === "touch") { useTouch(); if (sid === null && mode !== "menu") { sid = e.pointerId; s0 = [e.clientX, e.clientY]; stick.hidden = false; stick.style.transform = `translate(${s0[0]}px,${s0[1]}px)`; knob.style.transform = ""; canvas.setPointerCapture(sid); } return; }
-  toMouse(e); input.auto = false; if (e.button === 0) input.hold = true; else if (e.button === 2) input.dive = true;
+  toMouse(e); input.auto = false; if (e.button === 0) { input.hold = true; input.tap = .35; } else if (e.button === 2) input.dive = true;
 });
 addEventListener("pointermove", (e) => {
   if (e.pointerId === sid) { let x = e.clientX - s0[0], y = e.clientY - s0[1]; const l = Math.hypot(x, y), m = 46; if (l > m) { x *= m / l; y *= m / l; } knob.style.transform = `translate(${x}px,${y}px)`; input.sx = Math.abs(x) < 6 ? 0 : x / m; input.sz = Math.abs(y) < 6 ? 0 : y / m; }
@@ -1121,7 +1128,7 @@ addEventListener("pointermove", (e) => {
 const up = (e) => { if (e.pointerId === sid) { sid = null; input.sx = input.sz = 0; stick.hidden = true; } else if (e.pointerType !== "touch" && e.button === 0) input.hold = false; };
 addEventListener("pointerup", up); addEventListener("pointercancel", up);
 function useTouch() { if (input.touch) return; input.touch = input.auto = true; if (mode !== "menu") for (const i of ["tThrow", "tDive"]) $(i).hidden = false; }
-$("tThrow").addEventListener("pointerdown", (e) => { e.preventDefault(); input.auto = true; input.hold = true; $("tThrow").setPointerCapture(e.pointerId); });
+$("tThrow").addEventListener("pointerdown", (e) => { e.preventDefault(); input.auto = true; input.hold = true; input.tap = .35; $("tThrow").setPointerCapture(e.pointerId); });
 for (const t of ["pointerup", "pointercancel"]) $("tThrow").addEventListener(t, () => { input.hold = false; });
 $("tDive").addEventListener("pointerdown", (e) => { e.preventDefault(); input.dive = true; });
 if (matchMedia("(pointer:coarse)").matches && !matchMedia("(any-pointer:fine)").matches) { input.touch = input.auto = true; }
