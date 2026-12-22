@@ -1151,7 +1151,9 @@ function showChosen() { const R = $("roster"), b = R.querySelector("[aria-presse
 $("tabMine").onclick = () => { tab = "mine"; drawRoster(); }; $("tabAll").onclick = () => { tab = "all"; drawRoster(); };
 async function loadOwn(raw, quiet) {
   const q = raw.trim(), num = /^#?(\d{1,7})$/.exec(q), name = /^[^\s.]+(\.[^\s.]+)+$/.test(q);
-  if (num) { const id = +num[1]; if (!(await pick(id))) return; if (!mine.includes(id)) mine.unshift(id); tab = "mine"; drawRoster(); return; }
+  if (num) { const id = +num[1];
+    if (!cache.has(id) && !CHONKS[id]) { say(`Looking for Chonk #${id}`); try { if (!id || !(await ethCall("0x6352211e" + pad64(id)))) return say(`Chonk #${id} doesn't exist.`); } catch { return say("Base didn't answer. Try again in a moment."); } } // ownerOf: unminted numbers still return a blank body
+    if (!(await pick(id))) return; if (!mine.includes(id)) mine.unshift(id); tab = "mine"; drawRoster(); return; }
   if (!name && !/^0x[0-9a-f]{40}$/i.test(q)) return say("Type a Chonk number, a full 0x wallet address, or a name like name.eth.");
   const who = name ? q : "That wallet"; let addr = q, ids;
   try {
