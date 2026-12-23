@@ -410,7 +410,7 @@ function meshVoxels(cells, off = [0, 0, 0], size = 1) {
   g.setIndex(idx); g.computeBoundingSphere();
   return g;
 }
-const cache = new Map();
+const cache = new Map(), lookOf = (vox) => { let h = vox.length; for (const v of vox) h = (h + Math.imul((v.x * 1024 + v.y * 32 + v.z) ^ Math.imul(v.color + 1, 2654435761), 1597334677)) | 0; return h; }; // same voxels, same number, whatever their order
 async function loadChonk(id, vox) {
   if (cache.has(id)) return cache.get(id);
   vox ??= await unpack(id);
@@ -429,7 +429,7 @@ async function loadChonk(id, vox) {
   const face = document.createElement("canvas"); face.width = face.height = 17; // head crop, pixel for pixel
   const c = face.getContext("2d");
   for (const [k, f] of front) { c.fillStyle = "#" + f.color.toString(16).padStart(6, "0"); c.fillRect((k % 30) - 6, Math.floor(k / 30) - 3, 1, 1); }
-  const data = { id, parts, face, arm: lockR && !lockL ? "leftArm" : "rightArm", lockL, lockR };
+  const data = { id, sig: lookOf(vox), parts, face, arm: lockR && !lockL ? "leftArm" : "rightArm", lockL, lockR };
   cache.set(id, data); return data;
 }
 /* loads any Chonk once: built in if we have it, from Base if not */
@@ -1706,6 +1706,12 @@ async function pick(id) {
   if (!cache.has(id)) { say(`Loading Chonk #${id}`); try { await ensure(id); say(""); } catch (e) { say(e.message === "missing" ? `Chonk #${id} doesn't exist.` : "Base didn't answer. Try again in a moment."); return false; } }
   chosen = id; store.set("id", id); tellChonk(); marked(); if (mates.includes(id) || tab === "mine") pickMates(); if (mode === "menu") placeTrio(); return true;
 }
+/* swap in what each starter is wearing on Base right now; if Base doesn't answer, the saved look stays */
+async function dressStarters() {
+  const todo = [...IDS]; let changed = false;
+  await Promise.all([0, 1, 2, 3].map(async () => { while (todo.length) { const id = todo.shift(); try { const vox = await fetchChonk(id); if (!vox || !vox.length || lookOf(vox) === cache.get(id)?.sig) continue; cache.delete(id); loadChonk(id, vox); changed = true; for (const b of $("roster").children) if (+b.dataset.id === id) face(b, id); } catch {} } }));
+  if (changed) { hudDirty = true; renderRoom(); if (mode === "menu") placeTrio(); }
+}
 /* faces load a few at a time, and only once they scroll into view */
 let queue = [], busy = 0; const face = (b, id) => { b.textContent = ""; b.append(faceCopy(id)); };
 function pump() { while (busy < 4 && queue.length) { const b = queue.shift(), id = +b.dataset.id; if (!b.isConnected) continue; busy++; ensure(id).then(() => face(b, id), () => {}).finally(() => { busy--; pump(); }); } }
@@ -1767,6 +1773,7 @@ Promise.race([document.fonts.load("30px CHONKFONT"), new Promise((r) => setTimeo
 /* ?id=171 or ?wallet=name.eth opens with your own Chonks, and a wallet is remembered for next time.
    Where the page can't reach Base at all (a sandboxed preview), point people to the site instead. */
 ethCall("0x18160ddd").then(async () => {
+  dressStarters();
   const p = new URLSearchParams(location.search), id = p.get("id") || p.get("chonk"), w = p.get("wallet") || store.get("wallet", ""), last = +store.get("id", 0);
   if (w) { $("anyId").value = w; if (last && !id && !IDS.includes(last) && mode === "menu") await pick(last); if (mode === "menu") await loadOwn(w, true); }
   if (id && mode === "menu") await loadOwn(id); else if (!w && last && !IDS.includes(last) && mode === "menu") await loadOwn(String(last));
